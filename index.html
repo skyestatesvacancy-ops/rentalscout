@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"/>
+<title>RentalScout — Dashboard</title>
+<link rel="manifest" href="/manifest.json" />
+<meta name="theme-color" content="#1e1b4b" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="RentalScout" />
+<link rel="apple-touch-icon" href="/icons/icon-192.png" />
+<script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Inter', sans-serif; background: #f5f5f7; color: #1a1a2e; min-height: 100vh; }
+
+  /* Top nav */
+  .topnav { display: flex; gap: 0; background: linear-gradient(135deg, #1e1b4b, #312e81); padding: 12px 16px; overflow-x: auto; position: sticky; top: 0; z-index: 50; }
+  .topnav-item { padding: 8px 16px; border-radius: 10px; font-size: 13px; font-weight: 600; color: rgba(255,255,255,0.6); cursor: pointer; white-space: nowrap; transition: all 0.2s; border: none; background: none; font-family: inherit; }
+  .topnav-item.active { background: rgba(255,255,255,0.15); color: #fff; }
+  .topnav-item:hover { color: #fff; }
+  .topnav-badge { background: rgba(255,255,255,0.2); padding: 1px 7px; border-radius: 10px; font-size: 11px; margin-left: 4px; }
+
+  .main { padding: 16px; max-width: 900px; margin: 0 auto; }
+  .page-title { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
+  .page-sub { font-size: 13px; color: #64748b; margin-bottom: 16px; }
+
+  /* Cards */
+  .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 14px 16px; margin-bottom: 10px; cursor: pointer; transition: all 0.2s; position: relative; overflow: hidden; }
+  .card:active { transform: scale(0.98); }
+  .card-accent { position: absolute; top: 0; left: 0; bottom: 0; width: 4px; }
+  .card-row { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px; }
+  .card-price { font-size: 20px; font-weight: 800; color: #16a34a; }
+  .card-location { font-size: 14px; font-weight: 700; color: #1a1a2e; }
+  .card-type { font-size: 12px; font-weight: 600; color: #6366f1; margin-top: 2px; }
+  .card-detail { font-size: 13px; color: #475569; margin-top: 4px; }
+  .card-meta { font-size: 12px; color: #94a3b8; margin-top: 4px; }
+  .card-badge { display: inline-block; padding: 2px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; }
+
+  /* Stats */
+  .stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+  .stat-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px; text-align: center; }
+  .stat-num { font-size: 24px; font-weight: 800; }
+  .stat-label { font-size: 11px; color: #64748b; font-weight: 600; text-transform: uppercase; margin-top: 2px; }
+
+  /* Search */
+  .search-input { width: 100%; padding: 10px 14px; border: 1px solid #e5e7eb; border-radius: 10px; font-size: 14px; font-family: inherit; margin-bottom: 12px; outline: none; background: #fff; }
+  .search-input:focus { border-color: #6366f1; }
+
+  /* Preview modal */
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.4); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
+  .modal { background: #fff; border-radius: 18px; padding: 20px; width: 100%; max-width: 500px; max-height: 90vh; overflow-y: auto; }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .modal-close { background: none; border: none; font-size: 32px; color: #9ca3af; cursor: pointer; padding: 0 4px; }
+  .modal-section { margin-bottom: 12px; }
+  .modal-label { font-size: 11px; font-weight: 700; color: #6b7280; text-transform: uppercase; margin-bottom: 2px; }
+  .modal-value { font-size: 15px; color: #1a1a2e; }
+  .modal-notes { font-size: 13px; color: #475569; line-height: 1.5; background: #f9fafb; padding: 12px; border-radius: 10px; white-space: pre-wrap; max-height: 200px; overflow-y: auto; }
+
+  /* Match card */
+  .match-score { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800; color: #fff; flex-shrink: 0; }
+
+  /* Empty */
+  .empty { text-align: center; padding: 40px 20px; color: #94a3b8; }
+
+  /* Loading */
+  .spinner { display: flex; justify-content: center; padding: 40px; }
+  .spinner::after { content: ''; width: 32px; height: 32px; border: 3px solid #e5e7eb; border-top-color: #6366f1; border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Dark mode */
+  body.dark { background: #0f0f1a; color: #e2e8f0; }
+  body.dark .card { background: #1e1e2e; border-color: #2d2d3f; }
+  body.dark .card-location { color: #e2e8f0; }
+  body.dark .card-detail { color: #94a3b8; }
+  body.dark .stat-card { background: #1e1e2e; border-color: #2d2d3f; }
+  body.dark .stat-num { color: #f1f5f9; }
+  body.dark .search-input { background: #1e1e2e; border-color: #2d2d3f; color: #e2e8f0; }
+  body.dark .modal { background: #1a1a2e; color: #e2e8f0; }
+  body.dark .modal-notes { background: #0f0f1a; color: #cbd5e1; }
+  body.dark .overlay { background: rgba(0,0,0,0.7); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect } = React;
+
+const SUPABASE_URL = "https://rvlfaruutqhvzydnydkr.supabase.co";
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ2bGZhcnV1dHFodnp5ZG55ZGtyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ3MzM0MDMsImV4cCI6MjA5MDMwOTQwM30._sxMgGcKHoF63pLMJN1AtH81V0i3paa7p11HD5xn0uI";
+const HEADERS = { "Content-Type": "application/json", "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}` };
+
+async function fetchTable(table, select = "*", order = "created_at.desc", limit = 500) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/${table}?select=${select}&order=${order}&limit=${limit}`, { headers: HEADERS });
+  return r.json();
+}
+
+function cleanLocation(loc) {
+  if (!loc) return "";
+  return loc.replace(/,?\s*Reġjun\s+(tal-|tat-|tan-|tal |tat |tan )?\S+/gi, "").replace(/,?\s*Malta$/i, "").trim().replace(/,\s*$/, "");
+}
+
+function fmt(n) {
+  if (n == null) return "—";
+  return "€" + Number(n).toLocaleString();
+}
+
+// ═══════════════════════════════════════════════
+// PROPERTIES PAGE
+// ═══════════════════════════════════════════════
+
+function PropertiesPage() {
+  const [data, setData] = useState(null);
+  const [search, setSearch] = useState("");
+  const [preview, setPreview] = useState(null);
+
+  useEffect(() => { fetchTable("properties").then(setData); }, []);
+
+  if (!data) return <div className="spinner"></div>;
+
+  const filtered = data.filter(p => {
+    const s = search.toLowerCase();
+    return !s || (p.owner_name || "").toLowerCase().includes(s) ||
+      (p.locality || "").toLowerCase().includes(s) ||
+      (p.notes || "").toLowerCase().includes(s) ||
+      (p.property_type || "").toLowerCase().includes(s);
+  });
+
+  const active = data.filter(p => p.status === "active").length;
+
+  return (
+    <div className="main">
+      <div className="page-title">Properties</div>
+      <div className="page-sub">{data.length} total · {active} active</div>
+
+      <div className="stat-row">
+        <div className="stat-card"><div className="stat-num" style={{color:"#16a34a"}}>{active}</div><div className="stat-label">Active</div></div>
+        <div className="stat-card"><div className="stat-num" style={{color:"#6366f1"}}>{data.length}</div><div className="stat-label">Total</div></div>
+        <div className="stat-card"><div className="stat-num" style={{color:"#f59e0b"}}>{data.filter(p=>p.monthly_rent).length}</div><div className="stat-label">With Price</div></div>
+      </div>
+
+      <input className="search-input" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search properties..." />
+
+      {filtered.length === 0 ? <div className="empty">No properties found</div> : filtered.map(p => (
+        <div key={p.id} className="card" onClick={() => setPreview(p)} style={{ borderLeftColor: p.status === "active" ? "#16a34a" : "#9ca3af", borderLeftWidth: 4 }}>
+          <div className="card-row">
+            {p.monthly_rent && <span className="card-price">{fmt(p.monthly_rent)}/mo</span>}
+            <span className="card-location">{cleanLocation(p.locality)}</span>
+          </div>
+          {p.property_type && <div className="card-type">{p.property_type}{p.bedrooms ? ` · ${p.bedrooms} bed` : ""}{p.bathrooms ? ` · ${p.bathrooms} bath` : ""}</div>}
+          <div className="card-detail">{p.owner_name || "Unknown owner"}{p.owner_contact ? ` · ${p.owner_contact}` : ""}</div>
+          {p.notes && <div className="card-meta" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.notes.substring(0, 100)}</div>}
+        </div>
+      ))}
+
+      {preview && (
+        <div className="overlay" onClick={() => setPreview(null)}>
+          <div className="modal" onClick={e => e.stopPropagation()}>
+            <div className="modal-header">
+              <span style={{fontSize:18,fontWeight:800}}>Property Details</span>
+              <button className="modal-close" onClick={() => setPreview(null)}>×</button>
+            </div>
+            {preview.monthly_rent && <div style={{fontSize:24,fontWeight:800,color:"#16a34a",marginBottom:8}}>{fmt(preview.monthly_rent)}/mo</div>}
+            <div className="modal-section"><div className="modal-label">Location</div><div className="modal-value">{cleanLocation(preview.locality) || "—"}</div></div>
+            <div className="modal-section"><div className="modal-label">Type</div><div className="modal-value" style={{textTransform:"capitalize"}}>{preview.property_type || "—"}{preview.bedrooms ? ` · ${preview.bedrooms} bed` : ""}{preview.bathrooms ? ` · ${preview.bathrooms} bath` : ""}{preview.furnished ? ` · ${preview.furnished}` : ""}</div></div>
+            <div className="modal-section"><div className="modal-label">Owner</div><div className="modal-value">{preview.owner_name || "Unknown"}</div></div>
+            {preview.owner_contact && <div className="modal-section"><div className="modal-label">Contact</div><div className="modal-value"><a href={`tel:${preview.owner_contact}`} style={{color:"#059669",textDecoration:"underline"}}>📞 {preview.owner_contact}</a></div></div>}
+            {preview.photos_url && <div className="modal-section"><a href={preview.photos_url} target="_blank" rel="noreferrer" style={{color:"#6366f1",fontSize:13}}>🔗 View listing</a></div>}
+            {preview.notes && <div className="modal-section"><div className="modal-label">Notes</div><div className="modal-notes">{preview.notes}</div></div>}
+            <div className="modal-section"><div className="modal-label">Status</div><div className="card-badge" style={{background: preview.status === "active" ? "#dcfce7" : "#f3f4f6", color: preview.status === "active" ? "#16a34a" : "#6b7280"}}>{preview.status}</div></div>
+            <div className="modal-meta" style={{fontSize:11,color:"#94a3b8",marginTop:8}}>Added: {new Date(preview.created_at).toLocaleDateString()}</div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════
+// CLIENTS PAGE
+// ═══════════════════════════════════════════════
+
+function ClientsPage() {
+  const [data, setData] = useState(null);
+  const [search, setSearch] = useState("");
+  const [preview, setPreview] = useState(null);
+
+  useEffect(() => { fetchTable("clients").then(setData); }, []);
+
+  if (!data) return <div className="spinner"></div>;
+
+  const filtered = data.filter(c => {
+    const s = search.toLowerCase();
+    return !s || (c.client_name || "").toLowerCase().includes(s) ||
+      (c.notes || "").toLowerCase().includes(s) ||
+      (c.target_localities || []).join(" ").toLowerCase().includes(s);
+  });
+
+  return (
+    <div className="main">
+      <div className="page-title">Clients</div>
+      <div className="page-sub">{data.length} total · {data.filter(c => c.status === "active").length} active</div>
+
+      <input className="search-input" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search clients..." />
+
+      {filtered.length === 0 ? <div className="empty">No clients found</div> : filtered.map(c => (
+        <div key={c.id} className="card" onClick={() => setPreview(c)} style={{ borderLeftColor: "#8b5cf6", borderLeftWidth: 4 }}>
+          <div className="card-row">
+            <span style={{fontSize:16,fontWeight:700}}>{c.client_name || "Unknown"}</span>
+            {c.budget_max && <span className="card-price">{fmt(c.budget_max)}</span>}
+          </div>
+          {c.target_localities && c.target_localities.length > 0 && <div className="card-type">{c.target_localities.join(", ")}</div>}
+          <div className="card-detail">
+            {c.bedrooms_min ? `${c.bedrooms_min} bed` : ""}{c.property_type ? ` · ${c.property_type.join(", ")}` : ""}
+          </div>
+          {c.notes && <div className="card-meta" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.notes.substring(0, 100)}</div>}
+        </div>
+      ))}
+
+      {preview && (
+        <div className="overlay" onClick={() => setPreview(null)}>
+          <div className="modal" onClick={e => e.stopPropagation()}>
+            <div className="modal-header">
+              <span style={{fontSize:18,fontWeight:800}}>{preview.client_name}</span>
+              <button className="modal-close" onClick={() => setPreview(null)}>×</button>
+            </div>
+            {preview.budget_max && <div style={{fontSize:22,fontWeight:800,color:"#16a34a",marginBottom:8}}>Budget: {fmt(preview.budget_min || 0)} - {fmt(preview.budget_max)}</div>}
+            {preview.target_localities && <div className="modal-section"><div className="modal-label">Areas</div><div className="modal-value">{preview.target_localities.join(", ")}</div></div>}
+            <div className="modal-section"><div className="modal-label">Looking for</div><div className="modal-value">{preview.bedrooms_min ? `${preview.bedrooms_min} bed` : "Any"}{preview.property_type ? ` · ${preview.property_type.join(", ")}` : ""}{preview.requires_furnished ? " · Furnished" : ""}</div></div>
+            {preview.client_contact && <div className="modal-section"><div className="modal-label">Contact</div><div className="modal-value"><a href={`tel:${preview.client_contact}`} style={{color:"#059669",textDecoration:"underline"}}>📞 {preview.client_contact}</a></div></div>}
+            {preview.source_post_url && <div className="modal-section"><a href={preview.source_post_url} target="_blank" rel="noreferrer" style={{color:"#6366f1",fontSize:13}}>🔗 Source post</a></div>}
+            {preview.notes && <div className="modal-section"><div className="modal-label">Notes</div><div className="modal-notes">{preview.notes}</div></div>}
+            <div className="modal-meta" style={{fontSize:11,color:"#94a3b8",marginTop:8}}>Added: {new Date(preview.created_at).toLocaleDateString()}</div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════
+// MATCHES PAGE
+// ═══════════════════════════════════════════════
+
+function MatchesPage() {
+  const [matches, setMatches] = useState(null);
+  const [properties, setProperties] = useState({});
+  const [clients, setClients] = useState({});
+
+  useEffect(() => {
+    Promise.all([
+      fetchTable("matches", "*", "score.desc"),
+      fetchTable("properties", "id,owner_name,locality,monthly_rent,bedrooms,property_type"),
+      fetchTable("clients", "id,client_name,budget_max,target_localities,bedrooms_min"),
+    ]).then(([m, p, c]) => {
+      setMatches(m);
+      const pMap = {}; p.forEach(x => pMap[x.id] = x);
+      const cMap = {}; c.forEach(x => cMap[x.id] = x);
+      setProperties(pMap);
+      setClients(cMap);
+    });
+  }, []);
+
+  if (!matches) return <div className="spinner"></div>;
+
+  const pending = matches.filter(m => m.status === "pending").length;
+  const strong = matches.filter(m => m.score >= 75).length;
+
+  return (
+    <div className="main">
+      <div className="page-title">Matches</div>
+      <div className="page-sub">{matches.length} total · {pending} pending · {strong} strong</div>
+
+      <div className="stat-row">
+        <div className="stat-card"><div className="stat-num" style={{color:"#f59e0b"}}>{pending}</div><div className="stat-label">Pending</div></div>
+        <div className="stat-card"><div className="stat-num" style={{color:"#16a34a"}}>{strong}</div><div className="stat-label">Strong (75+)</div></div>
+        <div className="stat-card"><div className="stat-num" style={{color:"#6366f1"}}>{matches.length}</div><div className="stat-label">Total</div></div>
+      </div>
+
+      {matches.length === 0 ? <div className="empty">No matches yet</div> : matches.map(m => {
+        const prop = properties[m.property_id] || {};
+        const client = clients[m.client_id] || {};
+        const scoreColor = m.score >= 75 ? "#16a34a" : m.score >= 50 ? "#f59e0b" : "#ef4444";
+        return (
+          <div key={m.id} className="card" style={{ display: "flex", gap: 12, alignItems: "center" }}>
+            <div className="match-score" style={{ background: scoreColor }}>{m.score}</div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 14, fontWeight: 700 }}>{prop.owner_name || "Unknown property"}</div>
+              <div className="card-type">{cleanLocation(prop.locality)}{prop.monthly_rent ? ` · ${fmt(prop.monthly_rent)}` : ""}{prop.bedrooms ? ` · ${prop.bedrooms}bed` : ""}</div>
+              <div style={{ fontSize: 13, color: "#8b5cf6", marginTop: 4, fontWeight: 600 }}>{client.client_name || "Unknown client"}</div>
+              <div className="card-meta">{client.budget_max ? `Budget: ${fmt(client.budget_max)}` : ""}{client.target_localities ? ` · ${client.target_localities.join(", ")}` : ""}</div>
+            </div>
+            <div className="card-badge" style={{ background: m.status === "pending" ? "#fef3c7" : m.status === "contacted" ? "#dbeafe" : "#dcfce7", color: m.status === "pending" ? "#92400e" : m.status === "contacted" ? "#1e40af" : "#166534", fontSize: 10 }}>{m.status}</div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════
+// MARKET PRICING PAGE
+// ═══════════════════════════════════════════════
+
+function MarketPage() {
+  const [data, setData] = useState(null);
+  const tunnelUrl = localStorage.getItem("tunnelUrl") || "https://stockholm-shopping-alerts-clubs.trycloudflare.com";
+
+  useEffect(() => {
+    fetch(tunnelUrl + "/api/market-prices?mode=rental")
+      .then(r => r.json()).then(setData)
+      .catch(() => setData({ error: true }));
+  }, []);
+
+  if (!data) return <div className="spinner"></div>;
+  if (data.error) return <div className="main"><div className="empty">Could not load market data. Make sure tunnel is running.</div></div>;
+
+  return (
+    <div className="main">
+      <div className="page-title">Market Pricing</div>
+      <div className="page-sub">{data.insights?.total_listings || 0} rental listings analyzed</div>
+
+      <div className="stat-row">
+        <div className="stat-card"><div className="stat-num" style={{color:"#6366f1"}}>{fmt(data.insights?.overall_avg)}</div><div className="stat-label">Average</div></div>
+        <div className="stat-card"><div className="stat-num" style={{color:"#ef4444",fontSize:16}}>{data.insights?.most_expensive}</div><div className="stat-label">Most Expensive</div></div>
+        <div className="stat-card"><div className="stat-num" style={{color:"#16a34a",fontSize:16}}>{data.insights?.cheapest}</div><div className="stat-label">Cheapest</div></div>
+      </div>
+
+      <div style={{fontWeight:700,marginBottom:8}}>By Location</div>
+      {(data.by_location || []).map(l => (
+        <div key={l.locality} className="card" style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"10px 14px"}}>
+          <div>
+            <div style={{fontWeight:700,fontSize:14}}>{l.locality}</div>
+            <div className="card-meta">{l.count} listings · Min {fmt(l.min)} · Max {fmt(l.max)}</div>
+          </div>
+          <div style={{fontWeight:800,fontSize:18,color:"#16a34a"}}>{fmt(l.median)}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════
+// APP
+// ═══════════════════════════════════════════════
+
+function App() {
+  const [page, setPage] = useState("properties");
+  const [dark, setDark] = useState(() => localStorage.getItem("darkMode") === "true");
+  const [counts, setCounts] = useState({ properties: 0, clients: 0, matches: 0 });
+
+  useEffect(() => {
+    document.body.classList.toggle("dark", dark);
+    localStorage.setItem("darkMode", dark);
+  }, [dark]);
+
+  useEffect(() => {
+    Promise.all([
+      fetch(`${SUPABASE_URL}/rest/v1/properties?select=id`, { headers: { ...HEADERS, "Prefer": "count=exact" } }),
+      fetch(`${SUPABASE_URL}/rest/v1/clients?select=id`, { headers: { ...HEADERS, "Prefer": "count=exact" } }),
+      fetch(`${SUPABASE_URL}/rest/v1/matches?select=id`, { headers: { ...HEADERS, "Prefer": "count=exact" } }),
+    ]).then(async ([p, c, m]) => {
+      const pCount = p.headers.get("content-range")?.split("/")[1] || (await p.json()).length;
+      const cCount = c.headers.get("content-range")?.split("/")[1] || (await c.json()).length;
+      const mCount = m.headers.get("content-range")?.split("/")[1] || (await m.json()).length;
+      setCounts({ properties: pCount, clients: cCount, matches: mCount });
+    }).catch(() => {});
+  }, []);
+
+  const tabs = [
+    { key: "properties", label: "Properties", count: counts.properties },
+    { key: "clients", label: "Clients", count: counts.clients },
+    { key: "matches", label: "Matches", count: counts.matches },
+    { key: "market", label: "Market" },
+    { key: "settings", label: dark ? "☀️" : "🌙" },
+  ];
+
+  return (
+    <div>
+      <div className="topnav">
+        {tabs.map(t => (
+          <button key={t.key} className={`topnav-item ${page === t.key ? "active" : ""}`}
+            onClick={() => t.key === "settings" ? setDark(d => !d) : setPage(t.key)}>
+            {t.label}{t.count ? <span className="topnav-badge">{t.count}</span> : null}
+          </button>
+        ))}
+      </div>
+      {page === "properties" && <PropertiesPage />}
+      {page === "clients" && <ClientsPage />}
+      {page === "matches" && <MatchesPage />}
+      {page === "market" && <MarketPage />}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').then(reg => {
+    reg.update();
+    reg.addEventListener('updatefound', () => {
+      const nw = reg.installing;
+      nw.addEventListener('statechange', () => { if (nw.state === 'activated' && navigator.serviceWorker.controller) window.location.reload(); });
+    });
+  }).catch(() => {});
+}
+</script>
+</body>
+</html>

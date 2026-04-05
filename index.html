@@ -345,6 +345,139 @@ function MarketPage() {
 }
 
 // ═══════════════════════════════════════════════
+// SYSTEM PAGE
+// ═══════════════════════════════════════════════
+
+function SystemPage() {
+  const [data, setData] = useState(null);
+  const [actionLoading, setActionLoading] = useState("");
+  const tunnelUrl = localStorage.getItem("tunnelUrl") || "https://stockholm-shopping-alerts-clubs.trycloudflare.com";
+
+  const fetchSystem = () => {
+    fetch(tunnelUrl + "/api/system").then(r => r.json()).then(setData).catch(() => setData({ error: true }));
+  };
+  useEffect(() => { fetchSystem(); const t = setInterval(fetchSystem, 10000); return () => clearInterval(t); }, []);
+
+  const doAction = async (scriptId, action) => {
+    setActionLoading(scriptId + action);
+    try {
+      await fetch(tunnelUrl + "/api/system", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, scriptId }),
+      });
+      setTimeout(fetchSystem, 2000);
+    } catch (e) { alert("Failed: " + e.message); }
+    setActionLoading("");
+  };
+
+  if (!data) return <div className="spinner"></div>;
+  if (data.error) return <div className="main"><div className="empty">Cannot connect to system. Is the tunnel running?</div></div>;
+
+  const scripts = data.scripts || [];
+
+  return (
+    <div className="main">
+      <div className="page-title">System Status</div>
+      <div className="page-sub">{scripts.filter(s => s.running).length} / {scripts.length} scripts running</div>
+
+      {scripts.map(s => (
+        <div key={s.id} className="card" style={{ borderLeftWidth: 4, borderLeftColor: s.running ? "#16a34a" : "#ef4444" }}>
+          <div className="card-row">
+            <div>
+              <span style={{ fontSize: 15, fontWeight: 700 }}>{s.name}</span>
+              <span style={{ fontSize: 12, color: "#94a3b8", marginLeft: 8 }}>Port {s.port}</span>
+            </div>
+            <div className="card-badge" style={{ background: s.running ? "#dcfce7" : "#fef2f2", color: s.running ? "#16a34a" : "#ef4444" }}>
+              {s.running ? "Running" : "Stopped"}
+            </div>
+          </div>
+          {s.running && <div className="card-meta">PID: {s.pid} · Uptime: {s.uptime}</div>}
+          {s.activity && s.activity.currentStatus && <div className="card-detail" style={{ color: s.activity.statusColor === "green" ? "#16a34a" : s.activity.statusColor === "red" ? "#ef4444" : "#f59e0b" }}>{s.activity.currentStatus}</div>}
+          {s.activity && s.activity.stats && s.activity.stats.length > 0 && (
+            <div style={{ display: "flex", gap: 8, marginTop: 6, flexWrap: "wrap" }}>
+              {s.activity.stats.map((st, i) => (
+                <span key={i} style={{ fontSize: 11, padding: "2px 8px", borderRadius: 6, background: "#f3f4f6", color: st.color === "green" ? "#16a34a" : st.color === "red" ? "#ef4444" : "#475569" }}>
+                  {st.label}: {st.value}
+                </span>
+              ))}
+            </div>
+          )}
+          <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
+            {s.running ? (
+              <>
+                <button onClick={() => doAction(s.id, "restart")} disabled={!!actionLoading}
+                  style={{ padding: "5px 12px", borderRadius: 8, border: "1px solid #f59e0b", background: "#fffbeb", color: "#92400e", cursor: "pointer", fontSize: 12, fontWeight: 600, fontFamily: "inherit" }}>
+                  {actionLoading === s.id + "restart" ? "..." : "Restart"}
+                </button>
+                <button onClick={() => doAction(s.id, "stop")} disabled={!!actionLoading}
+                  style={{ padding: "5px 12px", borderRadius: 8, border: "1px solid #ef4444", background: "#fef2f2", color: "#ef4444", cursor: "pointer", fontSize: 12, fontWeight: 600, fontFamily: "inherit" }}>
+                  {actionLoading === s.id + "stop" ? "..." : "Stop"}
+                </button>
+              </>
+            ) : (
+              <>
+                <button onClick={() => doAction(s.id, "start")} disabled={!!actionLoading}
+                  style={{ padding: "5px 12px", borderRadius: 8, border: "1px solid #16a34a", background: "#dcfce7", color: "#16a34a", cursor: "pointer", fontSize: 12, fontWeight: 600, fontFamily: "inherit" }}>
+                  {actionLoading === s.id + "start" ? "..." : "Start"}
+                </button>
+                {!s.chromeUp && (
+                  <button onClick={() => doAction(s.id, "launch_chrome")} disabled={!!actionLoading}
+                    style={{ padding: "5px 12px", borderRadius: 8, border: "1px solid #6366f1", background: "#eef2ff", color: "#6366f1", cursor: "pointer", fontSize: 12, fontWeight: 600, fontFamily: "inherit" }}>
+                    Launch Chrome
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════
+// GROUPS PAGE
+// ═══════════════════════════════════════════════
+
+function GroupsPage() {
+  const [data, setData] = useState(null);
+  const tunnelUrl = localStorage.getItem("tunnelUrl") || "https://stockholm-shopping-alerts-clubs.trycloudflare.com";
+
+  useEffect(() => {
+    fetch(tunnelUrl + "/api/groups").then(r => r.json()).then(setData).catch(() => setData({ error: true }));
+  }, []);
+
+  if (!data) return <div className="spinner"></div>;
+  if (data.error) return <div className="main"><div className="empty">Cannot load groups. Is the tunnel running?</div></div>;
+
+  const groups = Array.isArray(data) ? data : Object.entries(data).map(([name, stats]) => ({ name, ...stats }));
+  const sorted = groups.sort((a, b) => (b.score || 0) - (a.score || 0));
+
+  return (
+    <div className="main">
+      <div className="page-title">Groups</div>
+      <div className="page-sub">{groups.length} groups tracked</div>
+
+      {sorted.length === 0 ? <div className="empty">No group data yet</div> : sorted.map((g, i) => (
+        <div key={i} className="card" style={{ padding: "10px 14px" }}>
+          <div className="card-row">
+            <span style={{ fontSize: 13, fontWeight: 700, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.name || "Unknown"}</span>
+            <span style={{ fontSize: 14, fontWeight: 800, color: (g.score || 0) > 0 ? "#16a34a" : (g.score || 0) < 0 ? "#ef4444" : "#94a3b8" }}>{g.score || 0}</span>
+          </div>
+          <div style={{ display: "flex", gap: 8, marginTop: 4, flexWrap: "wrap" }}>
+            {g.total_posts != null && <span style={{ fontSize: 11, color: "#64748b" }}>Posts: {g.total_posts}</span>}
+            {g.sent != null && <span style={{ fontSize: 11, color: "#16a34a" }}>Sent: {g.sent}</span>}
+            {g.approved != null && <span style={{ fontSize: 11, color: "#3b82f6" }}>Approved: {g.approved}</span>}
+            {g.rejected != null && <span style={{ fontSize: 11, color: "#ef4444" }}>Rejected: {g.rejected}</span>}
+            {g.agent_filtered != null && <span style={{ fontSize: 11, color: "#f59e0b" }}>Agents: {g.agent_filtered}</span>}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════
 // APP
 // ═══════════════════════════════════════════════
 
@@ -375,7 +508,9 @@ function App() {
     { key: "properties", label: "Properties", count: counts.properties },
     { key: "clients", label: "Clients", count: counts.clients },
     { key: "matches", label: "Matches", count: counts.matches },
+    { key: "system", label: "System" },
     { key: "market", label: "Market" },
+    { key: "groups", label: "Groups" },
     { key: "settings", label: dark ? "☀️" : "🌙" },
   ];
 
@@ -392,7 +527,9 @@ function App() {
       {page === "properties" && <PropertiesPage />}
       {page === "clients" && <ClientsPage />}
       {page === "matches" && <MatchesPage />}
+      {page === "system" && <SystemPage />}
       {page === "market" && <MarketPage />}
+      {page === "groups" && <GroupsPage />}
     </div>
   );
 }

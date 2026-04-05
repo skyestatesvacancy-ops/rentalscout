@@ -1,4 +1,4 @@
-const CACHE = "rentalscout-v1";
+const CACHE = "rentalscout-v2";
 const ASSETS = ["/", "/index.html", "/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png"];
 
 self.addEventListener("install", e => {
